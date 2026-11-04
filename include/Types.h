@@ -28,15 +28,15 @@ struct EventNode {
 
 struct DayNode {
     Date date;
-    EventNode* eventsHead; // Đầu danh sách các sự kiện trong ngày
-    DayNode* next;         // Trỏ đến ngày tiếp theo có sự kiện
+    EventNode* eventsHead; 
+    DayNode* next;         
 
     DayNode(Date d) 
         : date(d), eventsHead(nullptr), next(nullptr) {}
 };
 
 struct CalendarManager {
-    DayNode* headDay;      // Đầu danh sách các ngày
+    DayNode* headDay;      
 
     CalendarManager() : headDay(nullptr) {}
 };

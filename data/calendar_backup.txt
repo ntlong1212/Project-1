@@ -1,0 +1,13 @@
+# Calendar Backup Data (Synced with SQLite calendar.db)
+DATE 30 9 2025
+EVENT 09 00 Su kien cu qua 1 nam (Test C++ Auto-Purge khi khoi dong)
+DATE 20 10 2026
+EVENT 14 30 Hop nhom phan tich yeu cau Project 1
+DATE 4 11 2026
+EVENT 08 00 Bao cao tien do CTDL & Giai thuat
+EVENT 15 30 Kiem thu ket noi C++ Linked List va Python SQLite
+EVENT 20 00 On tap kien thuc Danh sach lien ket
+DATE 5 11 2026
+EVENT 09 30 Hoan thien bao cao Project 1 nop GV
+DATE 4 11 2027
+EVENT 10 00 Ky niem 1 nam hoan thanh Project 1
