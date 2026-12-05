@@ -115,7 +115,7 @@ def seed_sample_data() -> None:
 
 def clear_data() -> None:
     save_all_days_and_events([])
-    sync_to_backup_txt([])
+    #sync_to_backup_txt([])
     print("[OK] Da xoa trang toan bo du lieu trong SQLite DB va Backup TXT.")
 
 

@@ -236,15 +236,17 @@ bool loadCalendarData(
 
     if (sqliteSuccess) {
         // Nếu DB mới khởi tạo lần đầu đang trống nhưng file backup .txt có dữ liệu -> tự động đồng bộ vào DB
-        if (loadedFromDb == 0) {
-            int loadedFromTxt = 0;
-            loadFromBackupTxt(cal, loadedFromTxt);
-        }
-        outBackendStatus = "Hybrid SQLite DB (Python) + TXT Backup";
+        //if (loadedFromDb == 0) {
+            //int loadedFromTxt = 0;
+            //loadFromBackupTxt(cal, loadedFromTxt);
+        //}
+        //outBackendStatus = "Hybrid SQLite DB (Python) + TXT Backup";
+        outBackendStatus = "SQLite DB Only (Python)";
     } else {
-        int loadedFromTxt = 0;
-        loadFromBackupTxt(cal, loadedFromTxt);
-        outBackendStatus = "Fallback Mode (data/calendar_backup.txt)";
+        //int loadedFromTxt = 0;
+        //loadFromBackupTxt(cal, loadedFromTxt);
+        //outBackendStatus = "Fallback Mode (data/calendar_backup.txt)";
+        outBackendStatus = "SQLite DB Error";
     }
 
     // Thực thi yêu cầu đề bài: Tự động xóa các sự kiện trước ngày hiện hành quá 1 năm trên Linked List C++
@@ -257,19 +259,20 @@ bool loadCalendarData(
 }
 
 bool saveCalendarData(const CalendarManager& cal, std::string* outBackendStatus) {
-    bool txtOk = saveToBackupTxt(cal);
+    //bool txtOk = saveToBackupTxt(cal);
     bool sqliteOk = trySaveToPythonSQLite(cal);
 
     if (outBackendStatus != nullptr) {
-        if (sqliteOk) {
-            *outBackendStatus = "Hybrid SQLite DB (Python) + TXT Backup";
-        } else if (txtOk) {
-            *outBackendStatus = "Fallback Mode (data/calendar_backup.txt)";
-        } else {
-            *outBackendStatus = "Storage Error";
-        }
+        //if (sqliteOk) {
+            //*outBackendStatus = "Hybrid SQLite DB (Python) + TXT Backup";
+        //} else if (txtOk) {
+            //*outBackendStatus = "Fallback Mode (data/calendar_backup.txt)";
+        //} else {
+            //*outBackendStatus = "Storage Error";
+        //}
+        *outBackendStatus = sqliteOk ? "SQLite DB Only (Python)" : "Storage Error";
     }
 
-    return sqliteOk || txtOk;
+    return sqliteOk ;//|| txtOk;
 }
 
