@@ -5,12 +5,14 @@
 #include "../include/ConsoleView.h"
 
 #include <conio.h>
+#include <cctype>
 #include <iostream>
 #include <sstream>
 #include <string>
 #include <cstdio>
 
 // Mã phím điều hướng chuẩn trên Windows Console (_getch)
+static const int KEY_ENTER = 13;
 static const int KEY_ESCAPE = 27;
 static const int KEY_ARROW_PREFIX_1 = 0;
 static const int KEY_ARROW_PREFIX_2 = 224;
@@ -26,7 +28,18 @@ static std::string trimString(const std::string& s) {
     return s.substr(start, end - start + 1);
 }
 
-// Đồng bộ lại selectedDate khi người dùng chuyển tháng/năm bằng phím mũi tên
+// Kiểm tra chuỗi chỉ gồm các chữ số dương (0..9)
+static bool isDigitsOnly(const std::string& s) {
+    if (s.empty()) return false;
+    for (size_t i = 0; i < s.size(); ++i) {
+        if (!std::isdigit(static_cast<unsigned char>(s[i]))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Đồng bộ lại selectedDate khi người dùng chuyển tháng/năm bằng phím mũi tên hoặc [M]
 static void syncSelectedDateAfterMonthChange(ViewState& state) {
     if (state.viewedMonth == state.currentDate.month &&
         state.viewedYear == state.currentDate.year) {
@@ -43,9 +56,12 @@ static void syncSelectedDateAfterMonthChange(ViewState& state) {
 
 // Xử lý chức năng [M]: Nhập Tháng, Năm bất kỳ để hiển thị lịch
 static void handleInputMonthYear(ViewState& state) {
-    std::cout << "\n\n  [NHAP THANG & NAM] Nhap thang va nam (vd: 4 2014): ";
+    setCursorVisible(true);
+    std::cout << "\n\n  [NHAP THANG & NAM] Nhap thang va nam (vd: 4 2014): " << std::flush;
     std::string line;
     std::getline(std::cin, line);
+    setCursorVisible(false);
+
     line = trimString(line);
     if (line.empty()) {
         state.statusMessage = "Da huy thao tac nhap thang/nam.";
@@ -60,7 +76,8 @@ static void handleInputMonthYear(ViewState& state) {
 
     std::istringstream iss(line);
     int m = 0, y = 0;
-    if (!(iss >> m >> y) || m < 1 || m > 12 || y < 1900 || y > 9999) {
+    std::string extra;
+    if (!(iss >> m >> y) || (iss >> extra) || m < 1 || m > 12 || y < 1900 || y > 9999) {
         state.statusMessage = "Thang hoac nam khong hop le! Vui long nhap thang (1..12) va nam (1900..9999).";
         state.isErrorStatus = true;
         return;
@@ -76,11 +93,25 @@ static void handleInputMonthYear(ViewState& state) {
     state.isErrorStatus = false;
 }
 
-// Xử lý chức năng [D]: Chọn ngày cụ thể để xem ghi nhớ
+// Xử lý chức năng [D]: Chỉ chọn 1 ngày nằm trong Tháng/Năm đang hiển thị trên lịch
 static void handleSelectDate(ViewState& state) {
-    std::cout << "\n\n  [CHON NGAY] Nhap ngay trong thang (vd: 15) hoac dd mm yyyy (vd: 15 4 2014): ";
+    int maxDay = getDaysInMonth(state.viewedMonth, state.viewedYear);
+    char promptBuf[128];
+    std::snprintf(
+        promptBuf,
+        sizeof(promptBuf),
+        "\n\n  [CHON NGAY] Nhap ngay trong thang %02d/%04d (1..%d): ",
+        state.viewedMonth,
+        state.viewedYear,
+        maxDay
+    );
+
+    setCursorVisible(true);
+    std::cout << promptBuf << std::flush;
     std::string line;
     std::getline(std::cin, line);
+    setCursorVisible(false);
+
     line = trimString(line);
     if (line.empty()) {
         state.statusMessage = "Da huy thao tac chon ngay.";
@@ -88,84 +119,51 @@ static void handleSelectDate(ViewState& state) {
         return;
     }
 
-    for (size_t i = 0; i < line.size(); ++i) {
-        if (line[i] == '/' || line[i] == '-') line[i] = ' ';
-    }
-
-    std::istringstream iss(line);
-    int a = 0, b = 0, c = 0;
-    Date targetDate;
-    if (iss >> a) {
-        if (iss >> b >> c) {
-            targetDate = Date(a, b, c);
-        } else {
-            targetDate = Date(a, state.viewedMonth, state.viewedYear);
+    // Kiểm tra nghiêm ngặt: chỉ cho phép nhập duy nhất 1 số ngày trong tháng/năm hiện tại
+    int day = 0;
+    bool validSingleDay = false;
+    if (isDigitsOnly(line) && line.size() <= 2) {
+        std::istringstream iss(line);
+        if ((iss >> day) && day >= 1 && day <= maxDay) {
+            validSingleDay = true;
         }
-    } else {
-        state.statusMessage = "Dinh dang ngay khong hop le!";
+    }
+
+    if (!validSingleDay) {
+        char errBuf[200];
+        std::snprintf(
+            errBuf,
+            sizeof(errBuf),
+            "Chi duoc nhap 1 so ngay (1..%d) trong thang %02d/%04d! De doi thang/nam, dung [M] hoac mui ten.",
+            maxDay,
+            state.viewedMonth,
+            state.viewedYear
+        );
+        state.statusMessage = errBuf;
         state.isErrorStatus = true;
         return;
     }
 
-    if (!isValidDate(targetDate)) {
-        state.statusMessage = "Ngay thang nam khong ton tai tren lich!";
-        state.isErrorStatus = true;
-        return;
-    }
-
-    state.selectedDate = targetDate;
-    state.viewedMonth = targetDate.month;
-    state.viewedYear = targetDate.year;
+    state.selectedDate = Date(day, state.viewedMonth, state.viewedYear);
 
     char msg[128];
     std::snprintf(
         msg,
         sizeof(msg),
-        "Dang xem ghi nho cua ngay %02d/%02d/%04d.",
-        targetDate.day,
-        targetDate.month,
-        targetDate.year
+        "Da chon ngay %02d/%02d/%04d tren lich.",
+        state.selectedDate.day,
+        state.selectedDate.month,
+        state.selectedDate.year
     );
     state.statusMessage = msg;
     state.isErrorStatus = false;
 }
 
-// Xử lý chức năng [A]: Thêm sự kiện cần ghi nhớ cho 1 ngày
+// Xử lý chức năng [A]: Thêm sự kiện trực tiếp cho ngày đang được chọn [dd] trên lịch
 static void handleAddEvent(CalendarManager& cal, ViewState& state) {
-    std::cout << "\n\n  === THEM SU KIEN GHI NHO MOI ===\n";
-    std::printf(
-        "  1. Nhap ngay (dd mm yyyy) [Nhan Enter de chon %02d/%02d/%04d]: ",
-        state.selectedDate.day,
-        state.selectedDate.month,
-        state.selectedDate.year
-    );
-
-    std::string dateLine;
-    std::getline(std::cin, dateLine);
-    dateLine = trimString(dateLine);
-
     Date targetDate = state.selectedDate;
-    if (!dateLine.empty()) {
-        for (size_t i = 0; i < dateLine.size(); ++i) {
-            if (dateLine[i] == '/' || dateLine[i] == '-') dateLine[i] = ' ';
-        }
-        std::istringstream iss(dateLine);
-        int d = 0, m = 0, y = 0;
-        if (!(iss >> d >> m >> y)) {
-            state.statusMessage = "Dinh dang ngay khong hop le! Vui long nhap dd mm yyyy.";
-            state.isErrorStatus = true;
-            return;
-        }
-        targetDate = Date(d, m, y);
-    }
 
-    if (!isValidDate(targetDate)) {
-        state.statusMessage = "Ngay thang nam khong hop le!";
-        state.isErrorStatus = true;
-        return;
-    }
-
-    // Kiểm tra ràng buộc đề bài: Không quá +3 năm tương lai và không trước -1 năm quá khứ
+    // Kiểm tra ràng buộc đề bài ngay lập tức: Không quá +3 năm tương lai và không trước -1 năm quá khứ
     std::string constraintErr;
     if (!canAddEventOnDate(targetDate, state.currentDate, constraintErr)) {
         state.statusMessage = constraintErr;
@@ -173,25 +171,48 @@ static void handleAddEvent(CalendarManager& cal, ViewState& state) {
         return;
     }
 
-    std::cout << "  2. Nhap gio bat dau (hh mm hoac hh:mm, vd: 08 30): ";
+    char headerBuf[128];
+    std::snprintf(
+        headerBuf,
+        sizeof(headerBuf),
+        "\n\n  === THEM SU KIEN CHO NGAY %02d/%02d/%04d ===\n",
+        targetDate.day,
+        targetDate.month,
+        targetDate.year
+    );
+
+    setCursorVisible(true);
+    std::cout << headerBuf;
+    std::cout << "  1. Nhap gio bat dau (hh mm hoac hh:mm, vd: 08 30): " << std::flush;
     std::string timeLine;
     std::getline(std::cin, timeLine);
     timeLine = trimString(timeLine);
+    if (timeLine.empty()) {
+        setCursorVisible(false);
+        state.statusMessage = "Da huy thao tac them su kien.";
+        state.isErrorStatus = false;
+        return;
+    }
+
     for (size_t i = 0; i < timeLine.size(); ++i) {
         if (timeLine[i] == ':') timeLine[i] = ' ';
     }
 
     std::istringstream timeIss(timeLine);
     int hh = -1, mm = -1;
-    if (!(timeIss >> hh >> mm) || !isValidTime(Time(hh, mm))) {
+    std::string extra;
+    if (!(timeIss >> hh >> mm) || (timeIss >> extra) || !isValidTime(Time(hh, mm))) {
+        setCursorVisible(false);
         state.statusMessage = "Gio bat dau khong hop le! Gio tu 00..23, phut tu 00..59.";
         state.isErrorStatus = true;
         return;
     }
 
-    std::cout << "  3. Nhap noi dung can ghi nho: ";
+    std::cout << "  2. Nhap noi dung can ghi nho: " << std::flush;
     std::string content;
     std::getline(std::cin, content);
+    setCursorVisible(false);
+
     content = trimString(content);
     if (content.empty()) {
         state.statusMessage = "Noi dung su kien khong duoc de trong!";
@@ -202,12 +223,8 @@ static void handleAddEvent(CalendarManager& cal, ViewState& state) {
     // Nạp vào Danh sách liên kết C++ (DayNode -> EventNode)
     addEvent(cal, targetDate, Time(hh, mm), content);
 
-    // Đồng bộ xuống SQLite Database (qua Python) và file Backup TXT
+    // Đồng bộ xuống SQLite Database (qua Python)
     saveCalendarData(cal, &state.backendStatus);
-
-    state.selectedDate = targetDate;
-    state.viewedMonth = targetDate.month;
-    state.viewedYear = targetDate.year;
 
     char msg[256];
     std::snprintf(
@@ -233,12 +250,20 @@ static void handleDeleteEvent(CalendarManager& cal, ViewState& state) {
         return;
     }
 
-    std::printf(
+    char promptBuf[128];
+    std::snprintf(
+        promptBuf,
+        sizeof(promptBuf),
         "\n\n  [XOA SU KIEN] Nhap so thu tu su kien can xoa (1..%d): ",
         totalInDay
     );
+
+    setCursorVisible(true);
+    std::cout << promptBuf << std::flush;
     std::string line;
     std::getline(std::cin, line);
+    setCursorVisible(false);
+
     line = trimString(line);
     if (line.empty()) {
         state.statusMessage = "Da huy thao tac xoa su kien.";
@@ -246,9 +271,10 @@ static void handleDeleteEvent(CalendarManager& cal, ViewState& state) {
         return;
     }
 
-    std::istringstream iss(line);
     int idx = 0;
-    if (!(iss >> idx) || idx < 1 || idx > totalInDay) {
+    std::istringstream iss(line);
+    std::string extra;
+    if (!isDigitsOnly(line) || !(iss >> idx) || (iss >> extra) || idx < 1 || idx > totalInDay) {
         state.statusMessage = "So thu tu su kien khong hop le!";
         state.isErrorStatus = true;
         return;
@@ -282,6 +308,9 @@ void runCalendarApp() {
         state.autoPurgedCountOnStartup,
         state.backendStatus
     );
+
+    // 3. Khởi tạo màn hình ứng dụng (Alternate Screen Buffer - không lưu log rác khi điều hướng)
+    initConsoleUI();
 
     bool isRunning = true;
     while (isRunning) {
@@ -330,6 +359,29 @@ void runCalendarApp() {
                 handleSelectDate(state);
                 break;
 
+            case 'v':
+            case 'V':
+            case KEY_ENTER: {
+                state.statusMessage = "";
+                bool viewingDay = true;
+                while (viewingDay) {
+                    renderSelectedDayEventsScreen(cal, state);
+                    int subKey = _getch();
+                    if (subKey == KEY_ARROW_PREFIX_1 || subKey == KEY_ARROW_PREFIX_2) {
+                        _getch(); // Đọc bỏ mã mở rộng của phím mũi tên
+                        viewingDay = false;
+                    } else if (subKey == 'a' || subKey == 'A') {
+                        handleAddEvent(cal, state);
+                    } else if (subKey == 'x' || subKey == 'X') {
+                        handleDeleteEvent(cal, state);
+                    } else {
+                        viewingDay = false;
+                    }
+                }
+                state.statusMessage = "";
+                break;
+            }
+
             case 'a':
             case 'A':
                 handleAddEvent(cal, state);
@@ -361,7 +413,7 @@ void runCalendarApp() {
             case 'B':
                 state.blueBoxTheme = !state.blueBoxTheme;
                 state.statusMessage = state.blueBoxTheme
-                    ? "Da bat giao dien Hop Lich Nen Xanh Duong (giong mau de bai)."
+                    ? "Da bat giao dien Hop Lich Nen Xanh Duong."
                     : "Da chuyen sang giao dien Nen Den Console.";
                 state.isErrorStatus = false;
                 break;
@@ -378,9 +430,8 @@ void runCalendarApp() {
         }
     }
 
-    // 3. Giải phóng toàn bộ bộ nhớ cấp phát động của Danh sách liên kết trước khi kết thúc
+    // 4. Giải phóng toàn bộ bộ nhớ cấp phát động và khôi phục màn hình Console gốc
     freeCalendar(cal);
-    clearScreen();
+    restoreConsoleUI();
     std::cout << "Da luu du lieu va giai phong bo nho. Tam biet!\n";
 }
-

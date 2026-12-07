@@ -11,7 +11,7 @@ struct ViewState {
     int viewedYear;               // Năm đang hiển thị trên lưới lịch
     bool blueBoxTheme;            // true: Nền xanh dương giống ảnh đề bài, false: Nền đen Console
     int autoPurgedCountOnStartup; // Số sự kiện quá hạn (> 1 năm) đã tự động xóa lúc mở app
-    std::string backendStatus;    // Trạng thái lưu trữ (SQLite DB + TXT Backup)
+    std::string backendStatus;    // Trạng thái lưu trữ (SQLite DB / Backup)
     std::string statusMessage;    // Thông báo thao tác gần nhất cho người dùng
     bool isErrorStatus;           // true nếu thông báo là lỗi (tô màu đỏ), false nếu thành công (màu xanh lá)
 
@@ -23,7 +23,16 @@ struct ViewState {
           isErrorStatus(false) {}
 };
 
-// Xóa màn hình console
+// Khởi tạo giao diện Console dạng ứng dụng (bật Alternate Screen Buffer để không dính log cũ)
+void initConsoleUI();
+
+// Khôi phục lại màn hình Console gốc khi thoát ứng dụng
+void restoreConsoleUI();
+
+// Ẩn hoặc hiện con trỏ nhấp nháy trên Console
+void setCursorVisible(bool visible);
+
+// Xóa sạch toàn bộ màn hình và bộ đệm cuộn (không lưu log thừa)
 void clearScreen();
 
 // Lấy tên tiếng Anh của tháng (1 -> "January", ..., 4 -> "April", ..., 12 -> "December")
@@ -39,13 +48,15 @@ void renderCalendarBox(
     bool blueBoxTheme = true
 );
 
-// Vẽ toàn bộ màn hình chính của ứng dụng:
-// 1. Tiêu đề & Trạng thái kết nối Hybrid (C++ Linked List <-> Python SQLite)
-// 2. Hộp lịch tháng chuẩn đề bài (Sunday màu đỏ, highlight ngày hiện hành/đang chọn)
-// 3. Khung Ghi nhớ (Notes) của ngày đang chọn (mặc định là ngày hiện hành)
-// 4. Bảng phím tắt điều khiển
+// Vẽ toàn bộ màn hình chính của ứng dụng theo bố cục:
+// 1. Tiêu đề & Ngày hiện hành / Trạng thái lưu trữ
+// 2. Thanh điều hướng & Phím tắt (đặt ở trên đầu)
+// 3. Hộp lịch tháng chuẩn đề bài (Sunday màu đỏ, highlight ngày hiện hành/đang chọn)
+// 4. Dòng chú thích ký hiệu & Khung Ghi nhớ (Notes) của ngày đang chọn ở bên dưới
 void renderMainScreen(const CalendarManager& cal, const ViewState& state);
+
+// Hiển thị màn hình xem chi tiết toàn bộ sự kiện của ngày đang được chọn trên lịch
+void renderSelectedDayEventsScreen(const CalendarManager& cal, const ViewState& state);
 
 // Hiển thị màn hình xem lại toàn bộ sự kiện trong khoảng [-1 năm, +1 năm] quanh ngày hiện hành
 void renderEventsWithin1YearScreen(const CalendarManager& cal, Date currentDate);
-

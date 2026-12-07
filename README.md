@@ -83,16 +83,17 @@ Bạn sẽ thấy bảng thống kê có **5 ngày (7 sự kiện)**, trong đó
 5. Bấm phím **`B`** để thử chuyển đổi qua lại giữa giao diện **Hộp nền Xanh Dương** và **Nền Đen Console**.
 6. Bấm phím **`T`** để lập tức quay về **Ngày hiện hành (Today)**.
 
-### Bước 4: Kiểm thử Thêm sự kiện & Ràng buộc thời gian (Không quá +3 năm, Không trước -1 năm)
-1. **Test chặn nhập quá +3 năm**:
-   - Bấm phím **`A`** (Thêm sự kiện).
-   - Ở mục nhập ngày, nhập một ngày cách hiện tại hơn 3 năm (ví dụ: `01 01 2031`).
-   - **Kết quả**: Hệ thống từ chối ngay và báo lỗi đỏ: `>> Khong the nhap su kien xay ra sau ngay hien hanh qua 3 nam (3 * 365 ngay)!`
-2. **Test chặn nhập quá khứ > 1 năm**:
-   - Bấm phím **`A`**, nhập ngày cách hiện tại hơn 1 năm về trước (ví dụ: `01 01 2024`).
+### Bước 4: Kiểm thử Chọn ngày trong tháng `[D]` & Thêm sự kiện `[A]` (Ràng buộc +3 năm / -1 năm)
+1. **Test chọn ngày trong tháng đang hiển thị (`[D]`)**:
+   - Bấm phím **`D`**: chỉ được phép nhập **1 số ngày (`1..maxDay`)** trong tháng/năm đang xem (ví dụ `12`). Nếu cố nhập đầy đủ `12 12 2026` hoặc số ngoài phạm vi tháng (vd `31` trong tháng 4), hệ thống sẽ từ chối và báo lỗi đỏ.
+2. **Test chặn nhập quá +3 năm**:
+   - Dùng phím **`M`** nhập `1 2031` (hoặc mũi tên **`↑`** tăng quá 3 năm) $\rightarrow$ chọn 1 ngày rồi bấm phím **`A`** (Thêm sự kiện).
+   - **Kết quả**: Hệ thống từ chối ngay lập tức và báo lỗi đỏ: `>> Khong the nhap su kien xay ra sau ngay hien hanh qua 3 nam (3 * 365 ngay)!`
+3. **Test chặn nhập quá khứ > 1 năm**:
+   - Dùng phím **`M`** nhập `1 2024` $\rightarrow$ bấm phím **`A`**.
    - **Kết quả**: Hệ thống từ chối và báo lỗi đỏ: `>> Khong the nhap su kien truoc ngay hien hanh qua 1 nam (365 ngay)!`
-3. **Test thêm sự kiện hợp lệ & Tự động sắp xếp theo giờ trên Linked List**:
-   - Bấm phím **`A`**, nhấn `Enter` để chọn ngay ngày hiện hành.
+4. **Test thêm sự kiện hợp lệ & Tự động sắp xếp theo giờ trên Linked List**:
+   - Bấm phím **`T`** để về hôm nay (hoặc dùng `[M]` + `[D]` chọn ngày muốn thêm), sau đó bấm phím **`A`**.
    - Nhập giờ bắt đầu: `07 15`.
    - Nhập nội dung: `Hop nhom som kiem thu CTDL`.
    - **Kết quả**: Sự kiện `07:15` tự động được chèn lên **đầu danh sách** (trước sự kiện `08:00`) nhờ thuật toán chèn có thứ tự trên `EventNode` của C++, đồng thời lưu ngay vào SQLite DB.
