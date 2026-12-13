@@ -23,9 +23,9 @@ def init_db(db_path: Path = DEFAULT_DB_PATH) -> None:
             """
             CREATE TABLE IF NOT EXISTS days (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                day INTEGER NOT NULL,
-                month INTEGER NOT NULL,
-                year INTEGER NOT NULL,
+                day INTEGER NOT NULL CHECK(day >= 1 AND day <= 31),
+                month INTEGER NOT NULL CHECK(month >= 1 AND month <= 12),
+                year INTEGER NOT NULL CHECK(year >= 1900 AND year <= 9999),
                 UNIQUE(year, month, day)
             );
             """

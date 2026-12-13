@@ -4,7 +4,8 @@
 #include "Types.h"
 
 // Tìm nút ngày trong danh sách liên kết (trả về nullptr nếu không tìm thấy)
-DayNode* findDayNode(const CalendarManager& cal, Date date);
+const DayNode* findDayNode(const CalendarManager& cal, Date date);
+DayNode* findDayNode(CalendarManager& cal, Date date);
 
 // Kiểm tra một ngày có sự kiện ghi nhớ nào không
 bool hasEventsOnDate(const CalendarManager& cal, Date date);

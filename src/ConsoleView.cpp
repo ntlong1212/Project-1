@@ -353,11 +353,11 @@ void renderMainScreen(const CalendarManager& cal, const ViewState& state) {
     setConsoleColor(COLOR_DEFAULT);
     std::cout << "\n---------------------------------------------------------------------\n";
 
-    DayNode* dayNode = findDayNode(cal, state.selectedDate);
+    const DayNode* dayNode = findDayNode(cal, state.selectedDate);
     if (dayNode == nullptr || dayNode->eventsHead == nullptr) {
         std::cout << "  (Chua co su kien ghi nho nao cho ngay nay)\n";
     } else {
-        EventNode* currEvent = dayNode->eventsHead;
+        const EventNode* currEvent = dayNode->eventsHead;
         int idx = 1;
         while (currEvent != nullptr) {
             char timeBuf[32];
@@ -463,11 +463,11 @@ void renderSelectedDayEventsScreen(const CalendarManager& cal, const ViewState& 
     setConsoleColor(COLOR_DEFAULT);
     std::cout << "---------------------------------------------------------------------\n";
 
-    DayNode* dayNode = findDayNode(cal, sel);
+    const DayNode* dayNode = findDayNode(cal, sel);
     if (dayNode == nullptr || dayNode->eventsHead == nullptr) {
         std::cout << "\n  (Chua co su kien ghi nho nao cho ngay nay)\n\n";
     } else {
-        EventNode* ev = dayNode->eventsHead;
+        const EventNode* ev = dayNode->eventsHead;
         int idx = 1;
         while (ev != nullptr) {
             char rowBuf[64];

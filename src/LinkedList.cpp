@@ -1,9 +1,9 @@
 #include "../include/LinkedList.h"
 #include "../include/DateUtils.h"
 
-// Tìm DayNode tương ứng với ngày truyền vào
-DayNode* findDayNode(const CalendarManager& cal, Date date) {
-    DayNode* curr = cal.headDay;
+// Tìm DayNode tương ứng với ngày truyền vào (bản chỉ đọc const-correct)
+const DayNode* findDayNode(const CalendarManager& cal, Date date) {
+    const DayNode* curr = cal.headDay;
     while (curr != nullptr) {
         int cmp = compareDate(curr->date, date);
         if (cmp == 0) {
@@ -19,17 +19,32 @@ DayNode* findDayNode(const CalendarManager& cal, Date date) {
     return nullptr;
 }
 
+DayNode* findDayNode(CalendarManager& cal, Date date) {
+    DayNode* curr = cal.headDay;
+    while (curr != nullptr) {
+        int cmp = compareDate(curr->date, date);
+        if (cmp == 0) {
+            return curr;
+        }
+        if (cmp > 0) {
+            break;
+        }
+        curr = curr->next;
+    }
+    return nullptr;
+}
+
 bool hasEventsOnDate(const CalendarManager& cal, Date date) {
-    DayNode* dayNode = findDayNode(cal, date);
+    const DayNode* dayNode = findDayNode(cal, date);
     return (dayNode != nullptr && dayNode->eventsHead != nullptr);
 }
 
 int countEventsOnDate(const CalendarManager& cal, Date date) {
-    DayNode* dayNode = findDayNode(cal, date);
+    const DayNode* dayNode = findDayNode(cal, date);
     if (dayNode == nullptr) return 0;
 
     int count = 0;
-    EventNode* curr = dayNode->eventsHead;
+    const EventNode* curr = dayNode->eventsHead;
     while (curr != nullptr) {
         count++;
         curr = curr->next;
@@ -187,5 +202,9 @@ void freeCalendar(CalendarManager& cal) {
         currDay = nextDay;
     }
     cal.headDay = nullptr;
+}
+
+CalendarManager::~CalendarManager() {
+    freeCalendar(*this);
 }
 

@@ -223,22 +223,37 @@ static void handleAddEvent(CalendarManager& cal, ViewState& state) {
     // Nạp vào Danh sách liên kết C++ (DayNode -> EventNode)
     addEvent(cal, targetDate, Time(hh, mm), content);
 
-    // Đồng bộ xuống SQLite Database (qua Python)
-    saveCalendarData(cal, &state.backendStatus);
+    // Đồng bộ xuống SQLite Database & Backup TXT
+    bool saved = saveCalendarData(cal, &state.backendStatus);
 
     char msg[256];
-    std::snprintf(
-        msg,
-        sizeof(msg),
-        "Da them ghi nho luc %02d:%02d ngay %02d/%02d/%04d va luu Database!",
-        hh,
-        mm,
-        targetDate.day,
-        targetDate.month,
-        targetDate.year
-    );
-    state.statusMessage = msg;
-    state.isErrorStatus = false;
+    if (saved) {
+        std::snprintf(
+            msg,
+            sizeof(msg),
+            "Da them ghi nho luc %02d:%02d ngay %02d/%02d/%04d va luu du lieu!",
+            hh,
+            mm,
+            targetDate.day,
+            targetDate.month,
+            targetDate.year
+        );
+        state.statusMessage = msg;
+        state.isErrorStatus = false;
+    } else {
+        std::snprintf(
+            msg,
+            sizeof(msg),
+            "Da them tren RAM (%02d:%02d %02d/%02d/%04d) NHUNG LUU DU LIEU THAT BAI!",
+            hh,
+            mm,
+            targetDate.day,
+            targetDate.month,
+            targetDate.year
+        );
+        state.statusMessage = msg;
+        state.isErrorStatus = true;
+    }
 }
 
 // Xử lý chức năng [X]: Xóa sự kiện trong ngày đang chọn
@@ -281,9 +296,14 @@ static void handleDeleteEvent(CalendarManager& cal, ViewState& state) {
     }
 
     if (removeEventByIndex(cal, state.selectedDate, idx)) {
-        saveCalendarData(cal, &state.backendStatus);
-        state.statusMessage = "Da xoa su kien khoi Danh sach lien ket va cap nhat Database!";
-        state.isErrorStatus = false;
+        bool saved = saveCalendarData(cal, &state.backendStatus);
+        if (saved) {
+            state.statusMessage = "Da xoa su kien khoi Danh sach lien ket va cap nhat du lieu!";
+            state.isErrorStatus = false;
+        } else {
+            state.statusMessage = "Da xoa tren RAM NHUNG CAP NHAT DU LIEU LUU TRU THAT BAI!";
+            state.isErrorStatus = true;
+        }
     } else {
         state.statusMessage = "Khong the xoa su kien.";
         state.isErrorStatus = true;
@@ -301,18 +321,23 @@ void runCalendarApp() {
     state.viewedYear = state.currentDate.year;
     state.blueBoxTheme = true;
 
-    // 2. Nạp danh sách liên kết từ Database (tự động xóa các sự kiện trước ngày hiện hành > 1 năm)
-    loadCalendarData(
+    // 2. Nạp danh sách liên kết từ Database / Backup TXT (tự động xóa sự kiện cũ > 1 năm)
+    bool loadedOk = loadCalendarData(
         cal,
         state.currentDate,
         state.autoPurgedCountOnStartup,
         state.backendStatus
     );
+    if (!loadedOk) {
+        state.statusMessage = "Canh bao: Khong the doc du lieu luu tru! Khong ghi de DB de bao ve du lieu cu.";
+        state.isErrorStatus = true;
+    }
 
     // 3. Khởi tạo màn hình ứng dụng (Alternate Screen Buffer - không lưu log rác khi điều hướng)
     initConsoleUI();
 
     bool isRunning = true;
+    bool exitSavedOk = true;
     while (isRunning) {
         renderMainScreen(cal, state);
 
@@ -321,24 +346,30 @@ void runCalendarApp() {
             int arrow = _getch();
             state.statusMessage = "";
             if (arrow == KEY_LEFT) {
-                state.viewedMonth--;
-                if (state.viewedMonth < 1) {
-                    state.viewedMonth = 12;
-                    state.viewedYear--;
+                if (state.viewedYear > MIN_VALID_YEAR || state.viewedMonth > 1) {
+                    state.viewedMonth--;
+                    if (state.viewedMonth < 1) {
+                        state.viewedMonth = 12;
+                        state.viewedYear--;
+                    }
+                    syncSelectedDateAfterMonthChange(state);
                 }
-                syncSelectedDateAfterMonthChange(state);
             } else if (arrow == KEY_RIGHT) {
-                state.viewedMonth++;
-                if (state.viewedMonth > 12) {
-                    state.viewedMonth = 1;
-                    state.viewedYear++;
+                if (state.viewedYear < MAX_VALID_YEAR || state.viewedMonth < 12) {
+                    state.viewedMonth++;
+                    if (state.viewedMonth > 12) {
+                        state.viewedMonth = 1;
+                        state.viewedYear++;
+                    }
+                    syncSelectedDateAfterMonthChange(state);
                 }
-                syncSelectedDateAfterMonthChange(state);
             } else if (arrow == KEY_UP) {
-                state.viewedYear++;
-                syncSelectedDateAfterMonthChange(state);
+                if (state.viewedYear < MAX_VALID_YEAR) {
+                    state.viewedYear++;
+                    syncSelectedDateAfterMonthChange(state);
+                }
             } else if (arrow == KEY_DOWN) {
-                if (state.viewedYear > 1900) {
+                if (state.viewedYear > MIN_VALID_YEAR) {
                     state.viewedYear--;
                     syncSelectedDateAfterMonthChange(state);
                 }
@@ -349,8 +380,6 @@ void runCalendarApp() {
         switch (ch) {
             case 'm':
             case 'M':
-            case 'g':
-            case 'G':
                 handleInputMonthYear(state);
                 break;
 
@@ -400,14 +429,34 @@ void runCalendarApp() {
                 break;
 
             case 't':
-            case 'T':
+            case 'T': {
                 state.currentDate = getCurrentDate();
                 state.selectedDate = state.currentDate;
                 state.viewedMonth = state.currentDate.month;
                 state.viewedYear = state.currentDate.year;
-                state.statusMessage = "Da quay ve Ngay hien hanh (Today).";
-                state.isErrorStatus = false;
+                int purgedNow = purgeExpiredEvents(cal, state.currentDate);
+                if (purgedNow > 0) {
+                    bool saved = saveCalendarData(cal, &state.backendStatus);
+                    char purgeMsg[160];
+                    if (saved) {
+                        std::snprintf(
+                            purgeMsg,
+                            sizeof(purgeMsg),
+                            "Da quay ve Hom nay va tu dong xoa %d su kien vua qua han > 1 nam.",
+                            purgedNow
+                        );
+                        state.statusMessage = purgeMsg;
+                        state.isErrorStatus = false;
+                    } else {
+                        state.statusMessage = "Da quay ve Hom nay nhung luu du lieu sau Auto-Purge that bai!";
+                        state.isErrorStatus = true;
+                    }
+                } else {
+                    state.statusMessage = "Da quay ve Ngay hien hanh (Today).";
+                    state.isErrorStatus = false;
+                }
                 break;
+            }
 
             case 'b':
             case 'B':
@@ -421,7 +470,7 @@ void runCalendarApp() {
             case KEY_ESCAPE:
             case 'q':
             case 'Q':
-                saveCalendarData(cal, &state.backendStatus);
+                exitSavedOk = saveCalendarData(cal, &state.backendStatus);
                 isRunning = false;
                 break;
 
@@ -433,5 +482,10 @@ void runCalendarApp() {
     // 4. Giải phóng toàn bộ bộ nhớ cấp phát động và khôi phục màn hình Console gốc
     freeCalendar(cal);
     restoreConsoleUI();
-    std::cout << "Da luu du lieu va giai phong bo nho. Tam biet!\n";
+    if (exitSavedOk) {
+        std::cout << "Da luu du lieu (" << state.backendStatus << ") va giai phong bo nho. Tam biet!\n";
+    } else {
+        std::cout << "[CANH BAO] Khong the luu du lieu khi thoat (" << state.backendStatus
+                  << "). Da giai phong bo nho.\n";
+    }
 }

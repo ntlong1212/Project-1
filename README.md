@@ -27,9 +27,11 @@ Project 1/
 │   ├── database.py           # Quản lý bảng `days` và `events` trong SQLite3
 │   ├── storage_service.py    # Giao tiếp dữ liệu với C++ qua stdin/stdout
 │   └── db_tools.py           # Công cụ tạo dữ liệu mẫu (seed) & xem thống kê DB (stats)
+├── tests/                    # Bộ kiểm thử đơn vị tự động (Unit Tests)
+│   └── test_core.cpp         # Kiểm thử biên tự động DateUtils & LinkedList
 └── data/                     # Dữ liệu lưu trữ bền vững
     ├── calendar.db           # Cơ sở dữ liệu SQLite chính
-    └── calendar_backup.txt   # File văn bản dự phòng (đồng bộ song song)
+    └── calendar_backup.txt   # File văn bản dự phòng (đồng bộ song song & tự động Fallback)
 ```
 
 ---
@@ -45,6 +47,12 @@ g++ -Wall -Wextra -std=c++11 src/main.cpp src/AppController.cpp src/ConsoleView.
 Sau khi biên dịch xong, chạy ứng dụng:
 ```powershell
 .\CalendarApp.exe
+```
+
+### Chạy bộ kiểm thử đơn vị tự động (Unit Tests)
+```powershell
+g++ -Wall -Wextra -std=c++11 tests/test_core.cpp src/LinkedList.cpp -o tests/test_core.exe
+.\tests\test_core.exe
 ```
 
 ### Cách 2: Mở trong Code::Blocks

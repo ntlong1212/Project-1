@@ -7,6 +7,7 @@
 #include <sstream>
 #include <iomanip>
 #include <direct.h>
+#include <windows.h>
 
 // Xóa khoảng trắng thừa hoặc ký tự xuống dòng ở cuối chuỗi
 static std::string trimRight(const std::string& s) {
@@ -25,7 +26,7 @@ static bool fileExists(const std::string& path) {
     return f.good();
 }
 
-// Tự động tìm đường dẫn gốc (hỗ trợ cả khi chạy từ thư mục gốc Project hoặc từ bin/Debug)
+// Tự động tìm đường dẫn gốc (hỗ trợ chạy từ thư mục Project, bin/Debug hoặc từ bất kỳ thư mục làm việc nào)
 static std::string resolveBasePrefix() {
     if (fileExists("scripts/storage_service.py")) {
         return "";
@@ -35,6 +36,24 @@ static std::string resolveBasePrefix() {
     }
     if (fileExists("../../scripts/storage_service.py")) {
         return "../../";
+    }
+
+    char exePath[MAX_PATH];
+    DWORD len = GetModuleFileNameA(NULL, exePath, MAX_PATH);
+    if (len > 0 && len < MAX_PATH) {
+        std::string fullPath(exePath, len);
+        size_t sep = fullPath.find_last_of("\\/");
+        if (sep != std::string::npos) {
+            std::string exeDir = fullPath.substr(0, sep);
+            const char* candidates[] = { "", "/..", "/../.." };
+            for (int i = 0; i < 3; ++i) {
+                std::string prefix = exeDir + candidates[i] + "/";
+                if (fileExists(prefix + "scripts/storage_service.py")) {
+                    return prefix;
+                }
+            }
+            return exeDir + "/";
+        }
     }
     return "";
 }
@@ -113,10 +132,12 @@ static bool loadFromBackupTxt(CalendarManager& cal, int& loadedEventsCount) {
     return true;
 }
 
-// Ghi dữ liệu từ Danh sách liên kết C++ ra file dự phòng calendar_backup.txt
+// Ghi dữ liệu từ Danh sách liên kết C++ ra file dự phòng calendar_backup.txt theo cơ chế ghi tệp tạm (Atomic Write)
 static bool saveToBackupTxt(const CalendarManager& cal) {
     std::string txtPath = getBackupTxtPath();
-    std::ofstream outFile(txtPath.c_str(), std::ios::out | std::ios::trunc);
+    std::string tmpPath = txtPath + ".tmp";
+
+    std::ofstream outFile(tmpPath.c_str(), std::ios::out | std::ios::trunc);
     if (!outFile.is_open()) {
         return false;
     }
@@ -139,7 +160,19 @@ static bool saveToBackupTxt(const CalendarManager& cal) {
         }
         currDay = currDay->next;
     }
+    outFile.flush();
+    bool writeOk = outFile.good();
     outFile.close();
+
+    if (!writeOk) {
+        std::remove(tmpPath.c_str());
+        return false;
+    }
+
+    if (MoveFileExA(tmpPath.c_str(), txtPath.c_str(), MOVEFILE_REPLACE_EXISTING) == 0) {
+        std::remove(tmpPath.c_str());
+        return false;
+    }
     return true;
 }
 
@@ -235,44 +268,65 @@ bool loadCalendarData(
     bool sqliteSuccess = tryLoadFromPythonSQLite(cal, loadedFromDb);
 
     if (sqliteSuccess) {
-        // Nếu DB mới khởi tạo lần đầu đang trống nhưng file backup .txt có dữ liệu -> tự động đồng bộ vào DB
-        //if (loadedFromDb == 0) {
-            //int loadedFromTxt = 0;
-            //loadFromBackupTxt(cal, loadedFromTxt);
-        //}
-        //outBackendStatus = "Hybrid SQLite DB (Python) + TXT Backup";
-        outBackendStatus = "SQLite DB Only (Python)";
-    } else {
-        //int loadedFromTxt = 0;
-        //loadFromBackupTxt(cal, loadedFromTxt);
-        //outBackendStatus = "Fallback Mode (data/calendar_backup.txt)";
-        outBackendStatus = "SQLite DB Error";
+        bool migratedFromTxt = false;
+        // Nếu DB mới khởi tạo đang trống nhưng file backup .txt có dữ liệu -> tự động đồng bộ vào DB
+        if (loadedFromDb == 0) {
+            int loadedFromTxt = 0;
+            if (loadFromBackupTxt(cal, loadedFromTxt) && loadedFromTxt > 0) {
+                migratedFromTxt = true;
+            }
+        }
+        outBackendStatus = "Hybrid SQLite DB (Python) + TXT Backup";
+
+        // Thực thi yêu cầu đề bài: Tự động xóa các sự kiện trước ngày hiện hành quá 1 năm trên Linked List C++
+        outPurgedCount = purgeExpiredEvents(cal, currentDate);
+
+        // Chỉ ghi đồng bộ xuống SQLite & TXT khi thực sự có sự kiện bị dọn dẹp hoặc vừa nạp từ TXT sang DB mới
+        if (outPurgedCount > 0 || migratedFromTxt) {
+            saveCalendarData(cal, &outBackendStatus);
+        }
+        return true;
     }
 
-    // Thực thi yêu cầu đề bài: Tự động xóa các sự kiện trước ngày hiện hành quá 1 năm trên Linked List C++
-    outPurgedCount = purgeExpiredEvents(cal, currentDate);
+    // Khi Python/SQLite gặp lỗi: TUYỆT ĐỐI không ghi đè ngược lên SQLite DB; chuyển sang Fallback Mode (.txt)
+    std::string txtPath = getBackupTxtPath();
+    bool txtExists = fileExists(txtPath);
+    int loadedFromTxt = 0;
+    if (loadFromBackupTxt(cal, loadedFromTxt)) {
+        outBackendStatus = "Fallback Mode (data/calendar_backup.txt)";
+        outPurgedCount = purgeExpiredEvents(cal, currentDate);
+        if (outPurgedCount > 0) {
+            saveToBackupTxt(cal);
+        }
+        return true;
+    }
 
-    // Đồng bộ lại trạng thái sạch xuống cả SQLite DB và file Backup TXT
-    saveCalendarData(cal);
+    if (!txtExists) {
+        // Lần chạy đầu trên máy chưa cài Python và chưa có tệp dự phòng
+        outBackendStatus = "Fallback Mode (data/calendar_backup.txt)";
+        return true;
+    }
 
-    return true;
+    outBackendStatus = "Storage Load Error";
+    return false;
 }
 
 bool saveCalendarData(const CalendarManager& cal, std::string* outBackendStatus) {
-    //bool txtOk = saveToBackupTxt(cal);
+    bool txtOk = saveToBackupTxt(cal);
     bool sqliteOk = trySaveToPythonSQLite(cal);
 
     if (outBackendStatus != nullptr) {
-        //if (sqliteOk) {
-            //*outBackendStatus = "Hybrid SQLite DB (Python) + TXT Backup";
-        //} else if (txtOk) {
-            //*outBackendStatus = "Fallback Mode (data/calendar_backup.txt)";
-        //} else {
-            //*outBackendStatus = "Storage Error";
-        //}
-        *outBackendStatus = sqliteOk ? "SQLite DB Only (Python)" : "Storage Error";
+        if (sqliteOk && txtOk) {
+            *outBackendStatus = "Hybrid SQLite DB (Python) + TXT Backup";
+        } else if (sqliteOk) {
+            *outBackendStatus = "SQLite DB Only (Python)";
+        } else if (txtOk) {
+            *outBackendStatus = "Fallback Mode (data/calendar_backup.txt)";
+        } else {
+            *outBackendStatus = "Storage Error";
+        }
     }
 
-    return sqliteOk ;//|| txtOk;
+    return (sqliteOk || txtOk);
 }
 

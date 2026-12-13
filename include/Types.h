@@ -36,7 +36,10 @@ struct DayNode {
 };
 
 struct CalendarManager {
-    DayNode* headDay;      
+    DayNode* headDay;
 
     CalendarManager() : headDay(nullptr) {}
+    ~CalendarManager();
+    CalendarManager(const CalendarManager&) = delete;
+    CalendarManager& operator=(const CalendarManager&) = delete;
 };
