@@ -1,9 +1,38 @@
 #include <cassert>
+#include <cstdlib>
 #include <iostream>
+#include <new>
 #include <string>
 
 #include "../include/DateUtils.h"
 #include "../include/LinkedList.h"
+
+// Bộ đếm cấp phát/giải phóng bộ nhớ động (chứng minh 0 block rò rỉ trên MinGW-w64)
+static bool g_trackMemory = false;
+static long g_totalAllocs = 0;
+static long g_totalFrees = 0;
+static long g_liveAllocs = 0;
+
+void* operator new(std::size_t size) {
+    void* ptr = std::malloc(size == 0 ? 1 : size);
+    if (!ptr) {
+        throw std::bad_alloc();
+    }
+    if (g_trackMemory) {
+        g_totalAllocs++;
+        g_liveAllocs++;
+    }
+    return ptr;
+}
+
+void operator delete(void* ptr) noexcept {
+    if (!ptr) return;
+    if (g_trackMemory) {
+        g_totalFrees++;
+        g_liveAllocs--;
+    }
+    std::free(ptr);
+}
 
 // Hàm đếm chậm O(year) dùng làm chuẩn đối chiếu cho công thức dateToDays() O(1)
 static long naiveDateToDays(Date d) {
@@ -182,6 +211,51 @@ static void testRaiiDestructor() {
     std::cout << "[PASS] Test 5: CalendarManager RAII destructor tu dong giai phong bo nho.\n";
 }
 
+static void testMemoryLeakZero() {
+    g_totalAllocs = 0;
+    g_totalFrees = 0;
+    g_liveAllocs = 0;
+    g_trackMemory = true;
+
+    {
+        CalendarManager stressCal;
+        Date today(14, 12, 2026);
+        std::string longDesc = "Noi dung su kien kiem thu cap phat dong heap tren Windows MinGW-w64";
+
+        // Nạp 120 ngày x 4 sự kiện = 480 EventNode (gồm cả ngày quá hạn > 1 năm)
+        for (int m = 1; m <= 12; ++m) {
+            for (int d = 1; d <= 10; ++d) {
+                int year = (m <= 4) ? 2025 : 2026;
+                addEvent(stressCal, Date(d, m, year), Time(8, 0), longDesc);
+                addEvent(stressCal, Date(d, m, year), Time(10, 30), longDesc);
+                addEvent(stressCal, Date(d, m, year), Time(14, 15), longDesc);
+                addEvent(stressCal, Date(d, m, year), Time(19, 45), longDesc);
+            }
+        }
+
+        // Xóa chọn lọc một số sự kiện và xóa toàn bộ 1 ngày để kích hoạt hủy DayNode rỗng
+        assert(removeEventByIndex(stressCal, Date(5, 6, 2026), 2) == true);
+        for (int k = 0; k < 4; ++k) {
+            assert(removeEventByIndex(stressCal, Date(1, 6, 2026), 1) == true);
+        }
+        assert(findDayNode(stressCal, Date(1, 6, 2026)) == nullptr);
+
+        // Chạy Auto-Purge dọn sạch toàn bộ sự kiện năm 2025 quá hạn > 365 ngày
+        int purged = purgeExpiredEvents(stressCal, today);
+        assert(purged == 4 * 10 * 4);
+    } // Ra khỏi scope -> ~CalendarManager() giải phóng toàn bộ phần còn lại
+
+    g_trackMemory = false;
+
+    assert(g_totalAllocs > 500);
+    assert(g_totalAllocs == g_totalFrees);
+    assert(g_liveAllocs == 0);
+
+    std::cout << "[PASS] Test 6: Kiem chung ro ri bo nho (operator new/delete): "
+              << g_totalAllocs << "/" << g_totalFrees
+              << " khoi da giai phong (0 leaked blocks).\n";
+}
+
 int main() {
     std::cout << "=====================================================================\n";
     std::cout << "          BO KIEM THU TU DONG (UNIT TESTS - PROJECT 1)               \n";
@@ -192,9 +266,10 @@ int main() {
     testExactTimeBoundaries();
     testLinkedListOperationsAndPurge();
     testRaiiDestructor();
+    testMemoryLeakZero();
 
     std::cout << "---------------------------------------------------------------------\n";
-    std::cout << "  KET QUA: TAT CA 5/5 NHOM KIEM THU DEU DAT (100% PASS)!             \n";
+    std::cout << "  KET QUA: TAT CA 6/6 NHOM KIEM THU DEU DAT (100% PASS)!             \n";
     std::cout << "=====================================================================\n";
     return 0;
 }

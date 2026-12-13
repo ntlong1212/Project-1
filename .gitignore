@@ -22,4 +22,9 @@ $RECYCLE.BIN/
 .DS_Store
 
 
+# Temporary atomic-write & sync flag files
+*.tmp
+data/.fallback_dirty
+tests/_tmp_hybrid_env/
+
 overleaf_images/

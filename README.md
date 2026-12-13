@@ -1,7 +1,7 @@
 # Ứng Dụng Lịch & Ghi Nhớ (Project 1 - Calendar)
 
 Đồ án môn **Project 1 / Kỹ thuật lập trình - Cấu trúc dữ liệu & Giải thuật**  
-**Giảng viên hướng dẫn**: ThS/TS. Nguyễn Thị Thu Hương  
+**Giảng viên hướng dẫn**: Nguyễn Thị Thu Hương  
 **Kiến trúc**: Hybrid C++ (Console UI & Custom Linked List trên RAM) $\leftrightarrow$ Python SQLite Database (`data/calendar.db`) + Dự phòng Text (`data/calendar_backup.txt`).
 
 ---
@@ -27,8 +27,9 @@ Project 1/
 │   ├── database.py           # Quản lý bảng `days` và `events` trong SQLite3
 │   ├── storage_service.py    # Giao tiếp dữ liệu với C++ qua stdin/stdout
 │   └── db_tools.py           # Công cụ tạo dữ liệu mẫu (seed) & xem thống kê DB (stats)
-├── tests/                    # Bộ kiểm thử đơn vị tự động (Unit Tests)
-│   └── test_core.cpp         # Kiểm thử biên tự động DateUtils & LinkedList
+├── tests/                    # Bộ kiểm thử tự động (Unit & Integration Tests)
+│   ├── test_core.cpp         # Kiểm thử biên DateUtils, LinkedList & đo đếm rò rỉ bộ nhớ
+│   └── test_hybrid_fallback.cpp # Kiểm thử tích hợp Hybrid & phục hồi cờ .fallback_dirty
 └── data/                     # Dữ liệu lưu trữ bền vững
     ├── calendar.db           # Cơ sở dữ liệu SQLite chính
     └── calendar_backup.txt   # File văn bản dự phòng (đồng bộ song song & tự động Fallback)
@@ -49,10 +50,13 @@ Sau khi biên dịch xong, chạy ứng dụng:
 .\CalendarApp.exe
 ```
 
-### Chạy bộ kiểm thử đơn vị tự động (Unit Tests)
+### Chạy bộ kiểm thử tự động (Unit Tests & Hybrid Fallback)
 ```powershell
 g++ -Wall -Wextra -std=c++11 tests/test_core.cpp src/LinkedList.cpp -o tests/test_core.exe
 .\tests\test_core.exe
+
+g++ -Wall -Wextra -std=c++11 tests/test_hybrid_fallback.cpp src/StorageBridge.cpp src/LinkedList.cpp -o tests/test_hybrid_fallback.exe
+.\tests\test_hybrid_fallback.exe
 ```
 
 ### Cách 2: Mở trong Code::Blocks

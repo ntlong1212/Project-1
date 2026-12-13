@@ -225,8 +225,8 @@ cùng yêu cầu đề tài được giao, đồ án tập trung xây dựng \te
 Lịch và Quản lý Ghi nhớ (Calendar Application)} chạy trên môi trường
 Console Windows. Ứng dụng không chỉ đáp ứng đầy đủ các thao tác hiển thị
 lịch trực quan, điều hướng nhanh giữa các tháng/năm, thêm/xóa/tra cứu
-ghi nhớ theo các ràng buộc thời gian chặt chẽ, mà còn giải quyết triệt
-để bài toán tổ chức bộ nhớ động bằng \textbf{Danh sách liên kết đa cấp}
+ghi nhớ theo các ràng buộc thời gian chặt chẽ, mà còn giải quyết bài
+toán tổ chức bộ nhớ động bằng \textbf{Danh sách liên kết đa cấp}
 trong C++ kết hợp với tầng lưu trữ \textbf{Cơ sở dữ liệu SQLite} thông
 qua cầu nối Python.
 
@@ -540,7 +540,7 @@ biệt hoặc khó mở rộng truy vấn, đề tài áp dụng \textbf{Kiến 
     \texttt{\textgreater{}\ 1\ năm} ngay trên RAM và hiển thị giao diện
     Console tương tác phím trực tiếp.
   \item
-    Đảm bảo 100\% logic cấu trúc dữ liệu chạy bằng con trỏ C++, không
+    Toàn bộ logic cấu trúc dữ liệu chạy bằng con trỏ C++, không
     đẩy việc sắp xếp/lọc nghiệp vụ sang SQL để giữ nguyên bản chất đồ án
     CTDL \& Giải thuật.
   \end{itemize}
@@ -734,7 +734,7 @@ xóa và giải phóng \texttt{DayNode} nếu sau khi xóa
 \texttt{eventsHead\ ==\ nullptr}. \\
 \texttt{purgeExpiredEvents(cal,\ currentDate)} &
 \(O(M + N_{\text{expired}})\) & Duyệt một lượt duy nhất, cắt liên kết và
-giải phóng triệt để toàn bộ node quá hạn \texttt{\textgreater{}\ 365}
+giải phóng toàn bộ node quá hạn \texttt{\textgreater{}\ 365}
 ngày. \\
 \texttt{freeCalendar(cal)} & \(O(M + N_{\text{total}})\) & Giải phóng
 toàn bộ \texttt{EventNode} và \texttt{DayNode}, đặt
@@ -914,13 +914,15 @@ truyền qua Pipe (\texttt{\_popen}):
     chế ghi tệp tạm nguyên tử (\texttt{.tmp} $\rightarrow$
     \texttt{MoveFileExA}). Nếu máy chưa cài Python hoặc SQLite lỗi, ứng
     dụng tự chuyển sang \textbf{Fallback Mode} đọc/ghi trực tiếp trên
-    tệp \texttt{.txt} và \textbf{không bao giờ ghi đè ngược lên SQLite
+    tệp \texttt{.txt} và \textbf{không ghi đè ngược lên SQLite
     khi nạp lỗi}.
   \item
     Khi khởi động, hệ thống chỉ ghi đồng bộ ngược lại tầng lưu trữ nếu
-    Auto-Purge thực sự xóa sự kiện quá hạn (\texttt{outPurgedCount > 0})
-    hoặc vừa nạp dữ liệu khôi phục từ \texttt{.txt} vào CSDL mới khởi
-    tạo.
+    Auto-Purge thực sự xóa sự kiện quá hạn (\texttt{outPurgedCount > 0}),
+    vừa nạp dữ liệu khôi phục từ \texttt{.txt} vào CSDL đang trống, hoặc
+    phát hiện tệp cờ \texttt{data/.fallback\_dirty} (được tạo khi phiên
+    trước lưu ở chế độ Fallback) để đồng bộ ngược dữ liệu mới từ
+    \texttt{.txt} sang SQLite tránh mất dữ liệu.
   \end{itemize}
 \end{itemize}
 
@@ -955,8 +957,9 @@ nguồn C++, script Python và dữ liệu:
 \NormalTok{|   |-- database.py           \# Kết nối SQLite3, tạo bảng \& CRUD Transaction}
 \NormalTok{|   |-- storage\_service.py    \# Dịch vụ xử lý lệnh ping/load/save từ C++}
 \NormalTok{|   +-- db\_tools.py           \# Công cụ kiểm thử (stats / seed / clear)}
-\NormalTok{|-- tests/                    \# Bộ kiểm thử đơn vị tự động (Unit Tests)}
-\NormalTok{|   +-- test\_core.cpp         \# Kiểm thử tự động DateUtils, biên ngày \& LinkedList}
+\NormalTok{|-- tests/                    \# Bộ kiểm thử tự động (Unit \& Integration Tests)}
+\NormalTok{|   |-- test\_core.cpp         \# Kiểm thử DateUtils, biên ngày, LinkedList \& bộ nhớ}
+\NormalTok{|   +-- test\_hybrid\_fallback.cpp \# Kiểm thử tích hợp Hybrid \& cờ .fallback\_dirty}
 \NormalTok{|-- data/                     \# Thư mục lưu trữ dữ liệu}
 \NormalTok{|   |-- calendar.db           \# Cơ sở dữ liệu SQLite chính}
 \NormalTok{|   +-- calendar\_backup.txt   \# Tệp văn bản sao lưu dự phòng (Hybrid / Fallback)}
@@ -1059,7 +1062,7 @@ dụng thật
 \begin{itemize}
 \tightlist
 \item
-  \textbf{Xử lý triệt để lỗi lưu log cũ khi điều hướng}: Khi khởi chạy,
+  \textbf{Xử lý lỗi lưu log cũ khi điều hướng}: Khi khởi chạy,
   \texttt{initConsoleUI()} bật cờ
   \texttt{ENABLE\_VIRTUAL\_TERMINAL\_PROCESSING} và chuyển Terminal sang
   \textbf{Alternate Screen Buffer
@@ -1170,12 +1173,16 @@ trường}\label{yuxeau-cux1ea7u-muxf4i-trux1b0ux1eddng}
 \end{Highlighting}
 \end{Shaded}
 \item
-  \textbf{Biên dịch và chạy bộ kiểm thử đơn vị tự động (\texttt{tests/test\_core.cpp})}:
+  \textbf{Biên dịch và chạy bộ kiểm thử tự động (\texttt{tests/test\_core.cpp} và \texttt{tests/test\_hybrid\_fallback.cpp})}:
 
 \begin{Shaded}
 \begin{Highlighting}[]
 \NormalTok{g}\OperatorTok{++} \OperatorTok{{-}}\NormalTok{Wall }\OperatorTok{{-}}\NormalTok{Wextra }\OperatorTok{{-}}\NormalTok{std}\OperatorTok{=}\NormalTok{c}\OperatorTok{++}\DecValTok{11}\NormalTok{ tests}\OperatorTok{/}\NormalTok{test\_core}\OperatorTok{.}\FunctionTok{cpp}\NormalTok{ src}\OperatorTok{/}\NormalTok{LinkedList}\OperatorTok{.}\FunctionTok{cpp} \OperatorTok{{-}}\NormalTok{o tests}\OperatorTok{/}\NormalTok{test\_core}\OperatorTok{.}\FunctionTok{exe}
 \OperatorTok{.}\NormalTok{\textbackslash{}tests}\OperatorTok{\textbackslash{}}\NormalTok{test\_core}\OperatorTok{.}\FunctionTok{exe}
+
+\NormalTok{g}\OperatorTok{++} \OperatorTok{{-}}\NormalTok{Wall }\OperatorTok{{-}}\NormalTok{Wextra }\OperatorTok{{-}}\NormalTok{std}\OperatorTok{=}\NormalTok{c}\OperatorTok{++}\DecValTok{11}\NormalTok{ tests}\OperatorTok{/}\NormalTok{test\_hybrid\_fallback}\OperatorTok{.}\FunctionTok{cpp}\NormalTok{ src}\OperatorTok{/}\NormalTok{StorageBridge}\OperatorTok{.}\FunctionTok{cpp} \NormalTok{\textbackslash{}}
+\NormalTok{    src}\OperatorTok{/}\NormalTok{LinkedList}\OperatorTok{.}\FunctionTok{cpp} \OperatorTok{{-}}\NormalTok{o tests}\OperatorTok{/}\NormalTok{test\_hybrid\_fallback}\OperatorTok{.}\FunctionTok{exe}
+\OperatorTok{.}\NormalTok{\textbackslash{}tests}\OperatorTok{\textbackslash{}}\NormalTok{test\_hybrid\_fallback}\OperatorTok{.}\FunctionTok{exe}
 \end{Highlighting}
 \end{Shaded}
 \item
@@ -1262,11 +1269,13 @@ chỉ hiển thị các sự kiện trong \texttt{{[}-365,\ +365{]}}; sự kiệ
 kiện, bấm \texttt{{[}X{]}} nhập \texttt{1} & Xóa \texttt{EventNode}, tự
 động xóa \texttt{DayNode} rỗng, mất dấu \texttt{*} trên lịch và đồng bộ
 xóa trong \texttt{calendar.db} và \texttt{calendar\_backup.txt}. & \textbf{Đạt} \\
-\textbf{TC-09} & Kiểm thử đơn vị tự động (\texttt{tests/test\_core.cpp}) & Biên dịch và chạy
-\texttt{.\textbackslash{}tests\textbackslash{}test\_core.exe} & Kiểm chứng tự động 219.511 ngày liên tiếp cho \texttt{dateToDays()} \(O(1)\), năm nhuận \texttt{29/02/2028} vs \texttt{29/02/2027}, mốc biên chính xác \(\Delta = -365/-366\), \(+1095/+1096\), chèn trùng giờ ổn định và RAII destructor (5/5 nhóm PASS). & \textbf{Đạt} \\
-\textbf{TC-10} & Chế độ Hybrid \& Báo lỗi lưu trung thực & Chạy ứng dụng khi có Python (Hybrid) và khi tạm đổi tên script Python (Fallback) & Có Python hiển thị \texttt{Hybrid SQLite DB (Python) + TXT Backup}; khi lỗi SQLite tự chuyển \texttt{Fallback Mode (.txt)}, không ghi đè mất dữ liệu SQLite. & \textbf{Đạt} \\
+\textbf{TC-09} & Kiểm thử đơn vị \& rò rỉ bộ nhớ (\texttt{tests/test\_core.cpp}) & Biên dịch và chạy
+\texttt{.\textbackslash{}tests\textbackslash{}test\_core.exe} & Kiểm chứng tự động 219.511 ngày liên tiếp cho \texttt{dateToDays()} \(O(1)\), năm nhuận \texttt{29/02/2028} vs \texttt{29/02/2027}, mốc biên \(\Delta = -365/-366\), \(+1095/+1096\), chèn trùng giờ ổn định, RAII và bộ đếm \texttt{operator new/delete} xác nhận 1081/1081 khối giải phóng (0 block rò rỉ; 6/6 nhóm PASS). & \textbf{Đạt} \\
+\textbf{TC-10} & Chế độ Hybrid \& phục hồi cờ \texttt{.fallback\_dirty} (\texttt{tests/test\_hybrid\_fallback.cpp}) & Chạy \texttt{.\textbackslash{}tests\textbackslash{}test\_hybrid\_fallback.exe}: lưu Hybrid \(\rightarrow\) giả lập lỗi Python \(\rightarrow\) thêm sự kiện ở Fallback (tạo cờ \texttt{data/.fallback\_dirty}) \(\rightarrow\) bật lại Python \(\rightarrow\) mở lại ứng dụng & Khi lỗi Python tự chuyển \texttt{Fallback Mode (.txt)} và tạo cờ \texttt{.fallback\_dirty}; khi Python hoạt động trở lại, sự kiện thêm trong phiên Fallback được giữ nguyên, tự đồng bộ ngược vào SQLite DB và xóa cờ (4/4 bước PASS). & \textbf{Đạt} \\
 \end{longtable}
 }
+
+\emph{Ghi chú về kiểm chứng bộ nhớ:} Môi trường biên dịch MSYS2 MinGW-w64 trên Windows không đi kèm thư viện \texttt{libasan} (AddressSanitizer) và Windows không hỗ trợ Valgrind gốc. Do đó, việc kiểm chứng không rò rỉ bộ nhớ động được thực hiện bằng cách nạp chồng trực tiếp \texttt{operator new} / \texttt{operator delete} toàn cục trong \texttt{tests/test\_core.cpp} (Test 6) trên kịch bản cấp phát và giải phóng 480 \texttt{EventNode} cùng 120 \texttt{DayNode} (kết hợp xóa đơn lẻ, xóa nút rỗng, Auto-Purge và RAII destructor), cho kết quả thực tế \textbf{1081/1081 khối bộ nhớ được giải phóng (0 leaked blocks)}.
 
 \paragraph{Minh chứng kết quả triển khai và kiểm thử thực tế}
 
@@ -1324,7 +1333,9 @@ thiện đầy đủ các yêu cầu đề ra:
   \texttt{{[}-1\ năm,\ +3\ năm{]}}), thao tác chọn ngày trong tháng
   \texttt{{[}D{]}}, màn hình xem chi tiết ngày \texttt{{[}V{]}} và đã
   được kiểm chứng biên bằng bộ kiểm thử tự động
-  \texttt{tests/test\_core.cpp} (5/5 nhóm kiểm thử đạt PASS).
+  \texttt{tests/test\_core.cpp} (6/6 nhóm kiểm thử đạt PASS, 0 khối bộ nhớ
+  rò rỉ) và \texttt{tests/test\_hybrid\_fallback.cpp} (4/4 bước phục hồi
+  Hybrid đạt PASS).
 \end{itemize}
 
 \subsubsection{5.2. Đánh giá ưu
@@ -1336,8 +1347,10 @@ thiện đầy đủ các yêu cầu đề ra:
   Kiến trúc phân tầng rõ ràng (\texttt{Types}, \texttt{DateUtils},
   \texttt{LinkedList}, \texttt{StorageBridge}, \texttt{ConsoleView},
   \texttt{AppController}, \texttt{database.py},
-  \texttt{storage\_service.py}, \texttt{tests/test\_core.cpp}), biên
-  dịch sạch không cảnh báo với \texttt{-Wall\ -Wextra\ -std=c++11}.
+  \texttt{storage\_service.py}, \texttt{tests/test\_core.cpp},
+  \texttt{tests/test\_hybrid\_fallback.cpp}), biên dịch sạch không cảnh
+  báo với \texttt{-Wall\ -Wextra\ -std=c++11} và được kiểm chứng giải
+  phóng 1081/1081 khối bộ nhớ động (0 block rò rỉ).
 \item
   Các thao tác duyệt lịch, tìm kiếm và sắp xếp chạy trực tiếp trên RAM
   bằng C++ với thuật toán \texttt{dateToDays()} độ phức tạp \(O(1)\) nên
@@ -1360,19 +1373,28 @@ với phạm vi ứng dụng cá nhân, đơn người dùng của học phần.
 
 \paragraph{5.3.1. Hạn chế về tầng lưu trữ}
 
-\textbf{(1) Điều kiện đồng bộ từ tệp sao lưu sang cơ sở dữ liệu.}
-Khi khởi động, nếu cơ sở dữ liệu SQLite đang trống nhưng tệp
-\texttt{calendar\_backup.txt} có dữ liệu, chương trình nạp dữ liệu từ
-tệp sao lưu và đồng bộ sang cơ sở dữ liệu. Điều kiện này không phân biệt
-được hai trường hợp: cơ sở dữ liệu mới khởi tạo và cơ sở dữ liệu trống
-vì người dùng đã xóa hết sự kiện. Nếu lần ghi \texttt{.txt} sau khi xóa
-bị lỗi thì dữ liệu cũ có thể được nạp lại.
+\textbf{(1) Điều kiện đồng bộ và phục hồi một chiều từ tệp sao lưu sang cơ sở dữ liệu.}
+Khi khởi động, hệ thống xử lý đồng bộ theo hai cơ chế: (i) nếu phát
+hiện tệp cờ \texttt{data/.fallback\_dirty} (được tạo khi phiên trước chỉ
+ghi được ở chế độ Fallback \texttt{.txt}), chương trình ưu tiên nạp từ
+\texttt{calendar\_backup.txt} rồi đồng bộ ngược sang SQLite để không mất
+dữ liệu phiên Fallback; (ii) nếu cơ sở dữ liệu SQLite đang trống nhưng
+tệp \texttt{calendar\_backup.txt} có dữ liệu, chương trình nạp dữ liệu
+từ tệp sao lưu sang cơ sở dữ liệu. Tuy nhiên vẫn còn hai hạn chế nhỏ:
+cờ \texttt{.fallback\_dirty} chỉ phục hồi \textbf{một chiều}
+(\texttt{.txt} \(\rightarrow\) DB), nên nếu cả DB và \texttt{.txt} đều
+bị chỉnh sửa độc lập bên ngoài thì vẫn có thể bị lệch hoặc ghi đè; đồng
+thời điều kiện kiểm tra DB trống chưa phân biệt được giữa cơ sở dữ liệu
+mới khởi tạo và cơ sở dữ liệu trống vì người dùng đã xóa hết sự kiện
+(nếu lần ghi \texttt{.txt} sau khi xóa bị lỗi).
 \emph{Giảm thiểu hiện tại:} mỗi lần lưu đều ghi đè toàn bộ tệp sao lưu
-bằng cơ chế ghi tệp tạm, và lệnh \texttt{db\_tools.py\ clear} xóa đồng
-bộ cả hai nguồn nên xác suất xảy ra thấp.
+bằng cơ chế ghi tệp tạm, lệnh \texttt{db\_tools.py\ clear} xóa đồng bộ
+cả hai nguồn và cờ \texttt{.fallback\_dirty} tự xóa ngay sau khi đồng bộ
+SQLite thành công nên xác suất xảy ra thấp.
 \emph{Hướng khắc phục:} đánh dấu trạng thái khởi tạo của cơ sở dữ liệu
-(ví dụ \texttt{PRAGMA\ user\_version} hoặc bảng \texttt{meta}) để chỉ
-nạp từ tệp sao lưu khi cơ sở dữ liệu thực sự mới tạo.
+(ví dụ \texttt{PRAGMA\ user\_version} hoặc bảng \texttt{meta}) kết hợp
+dấu thời gian cập nhật (\texttt{timestamp}/revision) để hỗ trợ đối soát
+và hợp nhất thay đổi hai chiều.
 
 \textbf{(2) Chi phí lưu toàn bộ snapshot qua tiến trình Python.}
 Mỗi thao tác thêm hoặc xóa sự kiện khởi tạo một tiến trình Python qua
@@ -1441,13 +1463,15 @@ trên cùng phần lõi dữ liệu.
 \paragraph{5.3.3. Hạn chế về kiểm thử}
 
 \textbf{(9) Phạm vi kiểm thử tự động.}
-Bộ kiểm thử tự động (\texttt{tests/test\_core.cpp}) bao phủ tính toán
-ngày, các ràng buộc biên (\(\Delta=-365/-366\), \(+1095/+1096\), năm
-nhuận) và danh sách liên kết. Tầng giao tiếp qua pipe với Python và giao
-diện Console vẫn được kiểm thử thủ công.
+Bộ kiểm thử tự động bao phủ tính toán ngày, các ràng buộc biên
+(\(\Delta=-365/-366\), \(+1095/+1096\), năm nhuận), danh sách liên kết,
+đo đếm rò rỉ bộ nhớ (\texttt{tests/test\_core.cpp}) và luồng phục hồi
+cờ \texttt{.fallback\_dirty} (\texttt{tests/test\_hybrid\_fallback.cpp}).
+Giao diện Console và các kịch bản lỗi phức tạp (cơ sở dữ liệu bị hỏng
+cấu trúc nhị phân, lỗi khóa tệp hệ thống) vẫn được kiểm thử thủ công.
 \emph{Hướng khắc phục:} tách phần đọc/ghi giao thức thành hàm dùng
-\texttt{std::istream}/\texttt{std::ostream} để kiểm thử tự động, và bổ
-sung kịch bản lỗi (không có Python, cơ sở dữ liệu hỏng).
+\texttt{std::istream}/\texttt{std::ostream} để kiểm thử đơn vị độc lập,
+và chạy bổ sung AddressSanitizer/Valgrind trên môi trường Linux/WSL.
 
 \paragraph{5.3.4. Tổng hợp}
 
@@ -1458,7 +1482,7 @@ sung kịch bản lỗi (không có Python, cơ sở dữ liệu hỏng).
 \toprule
 \textbf{\#} & \textbf{Hạn chế} & \textbf{Mức độ} & \textbf{Hướng khắc phục chính} \\
 \midrule
-1 & Điều kiện đồng bộ từ \texttt{.txt} sang DB & Trung bình & Đánh dấu khởi tạo bằng \texttt{user\_version} \\
+1 & Đồng bộ DB trống \& phục hồi một chiều (\texttt{.txt} $\rightarrow$ DB) & Trung bình & Dùng \texttt{user\_version} \& dấu thời gian đồng bộ \\
 2 & Lưu toàn bộ snapshot, tạo tiến trình mỗi lần & Thấp & Đo hiệu năng, ghi theo từng thao tác \\
 3 & Nhiều phiên chạy đồng thời & Thấp & Mutex một phiên \\
 4 & Phụ thuộc Python, mã hóa ký tự & Thấp & UTF-8 thống nhất, dùng SQLite C API \\

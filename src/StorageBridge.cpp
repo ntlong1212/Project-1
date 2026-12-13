@@ -69,6 +69,26 @@ static std::string getBackupTxtPath() {
     return dataDir + "/calendar_backup.txt";
 }
 
+static std::string getFallbackDirtyPath() {
+    std::string prefix = resolveBasePrefix();
+    std::string dataDir = prefix + "data";
+    _mkdir(dataDir.c_str());
+    return dataDir + "/.fallback_dirty";
+}
+
+static void markFallbackDirty() {
+    std::string flagPath = getFallbackDirtyPath();
+    std::ofstream f(flagPath.c_str(), std::ios::out | std::ios::trunc);
+    if (f.is_open()) {
+        f << "1\n";
+        f.close();
+    }
+}
+
+static void clearFallbackDirty() {
+    std::remove(getFallbackDirtyPath().c_str());
+}
+
 // Phân tích 1 dòng dữ liệu theo giao thức phẳng (DATE d m y / EVENT hh mm content)
 // và nạp vào Danh sách liên kết C++
 static void parseProtocolLine(
@@ -264,12 +284,31 @@ bool loadCalendarData(
     freeCalendar(cal);
     outPurgedCount = 0;
 
+    // Nếu phiên trước đã lưu ở chế độ Fallback (chỉ ghi được .txt khi SQLite lỗi),
+    // ưu tiên nạp từ .txt trước rồi đồng bộ ngược lại sang SQLite để không mất dữ liệu phiên Fallback.
+    if (fileExists(getFallbackDirtyPath())) {
+        int loadedFromTxt = 0;
+        if (loadFromBackupTxt(cal, loadedFromTxt)) {
+            outPurgedCount = purgeExpiredEvents(cal, currentDate);
+            if (outPurgedCount > 0) {
+                saveToBackupTxt(cal);
+            }
+            if (trySaveToPythonSQLite(cal)) {
+                clearFallbackDirty();
+                outBackendStatus = "Hybrid SQLite DB (Python) + TXT Backup";
+            } else {
+                outBackendStatus = "Fallback Mode (data/calendar_backup.txt)";
+            }
+            return true;
+        }
+    }
+
     int loadedFromDb = 0;
     bool sqliteSuccess = tryLoadFromPythonSQLite(cal, loadedFromDb);
 
     if (sqliteSuccess) {
         bool migratedFromTxt = false;
-        // Nếu DB mới khởi tạo đang trống nhưng file backup .txt có dữ liệu -> tự động đồng bộ vào DB
+        // Nếu DB đang trống nhưng file backup .txt có dữ liệu -> tự động đồng bộ vào DB
         if (loadedFromDb == 0) {
             int loadedFromTxt = 0;
             if (loadFromBackupTxt(cal, loadedFromTxt) && loadedFromTxt > 0) {
@@ -281,7 +320,7 @@ bool loadCalendarData(
         // Thực thi yêu cầu đề bài: Tự động xóa các sự kiện trước ngày hiện hành quá 1 năm trên Linked List C++
         outPurgedCount = purgeExpiredEvents(cal, currentDate);
 
-        // Chỉ ghi đồng bộ xuống SQLite & TXT khi thực sự có sự kiện bị dọn dẹp hoặc vừa nạp từ TXT sang DB mới
+        // Chỉ ghi đồng bộ xuống SQLite & TXT khi thực sự có sự kiện bị dọn dẹp hoặc vừa nạp từ TXT sang DB trống
         if (outPurgedCount > 0 || migratedFromTxt) {
             saveCalendarData(cal, &outBackendStatus);
         }
@@ -296,7 +335,9 @@ bool loadCalendarData(
         outBackendStatus = "Fallback Mode (data/calendar_backup.txt)";
         outPurgedCount = purgeExpiredEvents(cal, currentDate);
         if (outPurgedCount > 0) {
-            saveToBackupTxt(cal);
+            if (saveToBackupTxt(cal)) {
+                markFallbackDirty();
+            }
         }
         return true;
     }
@@ -314,6 +355,13 @@ bool loadCalendarData(
 bool saveCalendarData(const CalendarManager& cal, std::string* outBackendStatus) {
     bool txtOk = saveToBackupTxt(cal);
     bool sqliteOk = trySaveToPythonSQLite(cal);
+
+    if (sqliteOk) {
+        clearFallbackDirty();
+    } else if (txtOk) {
+        // Đánh dấu .txt mới hơn SQLite để phiên sau tự đồng bộ ngược sang DB khi Python sẵn sàng
+        markFallbackDirty();
+    }
 
     if (outBackendStatus != nullptr) {
         if (sqliteOk && txtOk) {
